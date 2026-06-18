@@ -1,0 +1,288 @@
+import React, { useState, useEffect } from 'react';
+
+// --- 데이터 정의 ---
+const bacteriaData = [
+  { id: 'b1', name: '포도상구균', color: 'bg-purple-100', border: 'border-purple-500', text: 'text-purple-800', desc: '사람의 피부나 코 속, 손 등에 많이 살아요.', icon: '🍇' },
+  { id: 'b2', name: '충치균', color: 'bg-red-100', border: 'border-red-500', text: 'text-red-800', desc: '치아 표면에 붙어 살며, 충치를 일으켜요.', icon: '🦷' },
+  { id: 'b3', name: '대장균', color: 'bg-pink-100', border: 'border-pink-500', text: 'text-pink-800', desc: '사람이나 동물의 장에 살며, 여러 곳에서 발견돼요.', icon: '🦠' },
+  { id: 'b4', name: '살모넬라균', color: 'bg-green-100', border: 'border-green-500', text: 'text-green-800', desc: '덜 익은 달걀, 고기 등에 있을 수 있어요.', icon: '🥚' },
+  { id: 'b5', name: '유산균', color: 'bg-yellow-100', border: 'border-yellow-500', text: 'text-yellow-800', desc: '김치 등 발효 식품에 살며, 우리 몸에 이로워요.', icon: '🥬' },
+  { id: 'b6', name: '고초균', color: 'bg-blue-100', border: 'border-blue-500', text: 'text-blue-800', desc: '흙 속에 많이 살며, 환경에 강해요.', icon: '🌱' },
+];
+
+const locationsData = [
+  {
+    id: 'loc1', name: '교실', headerColor: 'bg-green-600',
+    targets: [
+      { id: 't_door1', label: '문손잡이', expected: 'b1' },
+      { id: 't_desk', label: '책상', expected: 'b1' },
+      { id: 't_mouth', label: '입 안(치아)', expected: 'b2' },
+      { id: 't_items', label: '공용 물품', expected: 'b1' },
+    ]
+  },
+  {
+    id: 'loc2', name: '과학실', headerColor: 'bg-blue-600',
+    targets: [
+      { id: 't_door2', label: '문손잡이', expected: 'b1' },
+      { id: 't_faucet', label: '수도꼭지', expected: 'b1' },
+      { id: 't_tools', label: '실험도구', expected: 'b1' },
+      { id: 't_sink', label: '싱크대', expected: 'b3' },
+      { id: 't_soil1', label: '화분 흙', expected: 'b6' },
+    ]
+  },
+  {
+    id: 'loc3', name: '운동장', headerColor: 'bg-orange-500',
+    targets: [
+      { id: 't_bars', label: '철봉/기구', expected: 'b1' },
+      { id: 't_ball', label: '공', expected: 'b1' },
+      { id: 't_bench', label: '벤치', expected: 'b1' },
+      { id: 't_soil2', label: '흙', expected: 'b6' },
+    ]
+  },
+  {
+    id: 'loc4', name: '급식실', headerColor: 'bg-pink-500',
+    targets: [
+      { id: 't_tray', label: '식판', expected: 'b1' },
+      { id: 't_table', label: '식탁', expected: 'b1' },
+      { id: 't_serve', label: '배식 도구', expected: 'b1' },
+      { id: 't_egg', label: '날달걀', expected: 'b4' },
+      { id: 't_kimchi', label: '김치', expected: 'b5' },
+      { id: 't_water', label: '음수대', expected: 'b3' },
+    ]
+  }
+];
+
+export default function App() {
+  const [answers, setAnswers] = useState({});
+  const [selectedBacteria, setSelectedBacteria] = useState(null);
+  const [isChecking, setIsChecking] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+  // --- 드래그 앤 드롭 핸들러 (PC용) ---
+  const handleDragStart = (e, bacteriaId) => {
+    e.dataTransfer.setData('bacteriaId', bacteriaId);
+    setSelectedBacteria(bacteriaId);
+  };
+
+  const handleDrop = (e, targetId) => {
+    e.preventDefault();
+    const bacteriaId = e.dataTransfer.getData('bacteriaId');
+    if (bacteriaId) {
+      placeBacteria(targetId, bacteriaId);
+    }
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+  };
+
+  // --- 클릭 배치 핸들러 (모바일/터치용) ---
+  const placeBacteria = (targetId, bacteriaId) => {
+    setAnswers(prev => ({ ...prev, [targetId]: bacteriaId }));
+    setIsChecking(false); // 새로운 답을 놓으면 확인 상태 해제
+  };
+
+  const handleTargetClick = (targetId) => {
+    if (selectedBacteria) {
+      placeBacteria(targetId, selectedBacteria);
+    } else if (answers[targetId]) {
+      // 선택된 세균이 없고, 이미 배치된 세균이 있다면 제거 (되돌리기)
+      const newAnswers = { ...answers };
+      delete newAnswers[targetId];
+      setAnswers(newAnswers);
+    }
+  };
+
+  // --- 정답 확인 및 리셋 ---
+  const checkAnswers = () => {
+    let allCorrect = true;
+    let totalTargets = 0;
+    let placedTargets = 0;
+
+    locationsData.forEach(loc => {
+      loc.targets.forEach(t => {
+        totalTargets++;
+        if (answers[t.id]) placedTargets++;
+        if (answers[t.id] !== t.expected) {
+          allCorrect = false;
+        }
+      });
+    });
+
+    if (placedTargets < totalTargets) {
+      // Show custom message instead of alert
+      const missingModal = document.getElementById('missing-modal');
+      if(missingModal) missingModal.showModal();
+      return;
+    }
+
+    setIsChecking(true);
+    if (allCorrect) {
+      setShowSuccessModal(true);
+    }
+  };
+
+  const resetGame = () => {
+    setAnswers({});
+    setSelectedBacteria(null);
+    setIsChecking(false);
+    setShowSuccessModal(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-sky-50 p-4 md:p-8 font-sans text-gray-800 flex flex-col items-center">
+      
+      {/* 헤더 */}
+      <header className="text-center mb-8 w-full max-w-5xl">
+        <h1 className="text-3xl md:text-5xl font-extrabold text-slate-800 mb-3 tracking-tight">
+          ✨ 학교 안에 있을 수 있는 <span className="text-blue-600">흔한 세균</span> ✨
+        </h1>
+        <p className="text-base md:text-lg text-slate-600 font-medium">
+          아래 세균을 클릭하거나 드래그해서 알맞은 장소의 빈칸에 놓아주세요!
+        </p>
+      </header>
+
+      {/* 메인 게임 영역 (장소들) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full max-w-5xl mb-8">
+        {locationsData.map(loc => (
+          <div key={loc.id} className="bg-white rounded-2xl shadow-md border-4 border-slate-100 overflow-hidden flex flex-col relative pb-6">
+            <div className={`${loc.headerColor} text-white font-bold text-xl py-2 px-4 inline-block self-start rounded-br-2xl mb-4 shadow-sm`}>
+              {loc.name}
+            </div>
+            
+            <div className="flex flex-wrap gap-4 justify-center px-4">
+              {loc.targets.map(target => {
+                const currentBacteriaId = answers[target.id];
+                const bacteriaInfo = bacteriaData.find(b => b.id === currentBacteriaId);
+                const isCorrect = currentBacteriaId === target.expected;
+                const showWrongFeedback = isChecking && !isCorrect && currentBacteriaId;
+
+                return (
+                  <div key={target.id} className="flex flex-col items-center group">
+                    <div className="bg-slate-200 text-slate-700 text-sm font-bold px-3 py-1 rounded-full mb-2 shadow-sm z-10 relative top-2 border border-white">
+                      {target.label}
+                    </div>
+                    <div 
+                      onClick={() => handleTargetClick(target.id)}
+                      onDrop={(e) => handleDrop(e, target.id)}
+                      onDragOver={handleDragOver}
+                      className={`
+                        w-24 h-24 md:w-28 md:h-28 rounded-xl border-4 flex flex-col items-center justify-center cursor-pointer transition-all duration-200
+                        ${currentBacteriaId ? 'border-solid shadow-md' : 'border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 hover:bg-blue-50'}
+                        ${bacteriaInfo ? bacteriaInfo.border : ''}
+                        ${bacteriaInfo ? bacteriaInfo.color : ''}
+                        ${showWrongFeedback ? 'animate-bounce border-red-500 bg-red-50' : ''}
+                        ${selectedBacteria && !currentBacteriaId ? 'ring-4 ring-blue-200 ring-opacity-50' : ''}
+                      `}
+                    >
+                      {bacteriaInfo ? (
+                        <>
+                          <span className="text-3xl md:text-4xl mb-1">{bacteriaInfo.icon}</span>
+                          <span className={`text-xs md:text-sm font-bold ${bacteriaInfo.text}`}>{bacteriaInfo.name}</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-300 text-sm font-medium">여기에 놓기</span>
+                      )}
+                    </div>
+                    {/* 오답 피드백 마크 */}
+                    {showWrongFeedback && (
+                      <div className="text-red-500 font-bold text-sm mt-1 animate-pulse">다시 생각해볼까?</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* 세균 선택 팔레트 (하단 고정 느낌) */}
+      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-lg border border-slate-200 p-6 mb-20 md:mb-8">
+        <h2 className="text-xl font-bold text-center text-slate-700 mb-4">세균 도감 (클릭해서 선택하거나 드래그하세요)</h2>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {bacteriaData.map(bacteria => (
+            <div 
+              key={bacteria.id}
+              draggable
+              onDragStart={(e) => handleDragStart(e, bacteria.id)}
+              onClick={() => setSelectedBacteria(bacteria.id)}
+              className={`
+                flex flex-col items-center p-3 rounded-xl cursor-pointer transition-transform transform hover:scale-105
+                ${bacteria.color} border-2 ${bacteria.border}
+                ${selectedBacteria === bacteria.id ? 'ring-4 ring-blue-400 scale-105 shadow-lg' : 'shadow-sm opacity-90'}
+              `}
+            >
+              <span className="text-3xl mb-2">{bacteria.icon}</span>
+              <span className={`font-bold text-sm mb-1 ${bacteria.text}`}>{bacteria.name}</span>
+              <p className="text-[10px] md:text-xs text-center text-slate-700 leading-tight">
+                {bacteria.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 하단 플로팅 버튼들 */}
+      <div className="fixed bottom-4 left-0 right-0 flex justify-center gap-4 px-4 z-50">
+        <button 
+          onClick={resetGame}
+          className="bg-white text-slate-600 font-bold py-3 px-6 rounded-full shadow-lg border border-slate-200 hover:bg-slate-50 transition-colors"
+        >
+          처음부터 다시
+        </button>
+        <button 
+          onClick={checkAnswers}
+          className="bg-blue-600 text-white font-bold py-3 px-8 rounded-full shadow-lg hover:bg-blue-700 transition-colors animate-pulse"
+        >
+          정답 확인하기
+        </button>
+      </div>
+
+      {/* 빈칸 알림 모달 */}
+      <dialog id="missing-modal" className="rounded-2xl p-0 backdrop:bg-black backdrop:bg-opacity-50 shadow-2xl border-0">
+        <div className="bg-white p-8 rounded-2xl flex flex-col items-center max-w-sm text-center">
+          <div className="text-5xl mb-4">👀</div>
+          <h3 className="text-xl font-bold text-slate-800 mb-2">아직 빈칸이 있어요!</h3>
+          <p className="text-slate-600 mb-6">모든 장소에 알맞은 세균을 먼저 다 채워주세요.</p>
+          <button 
+            onClick={() => document.getElementById('missing-modal').close()}
+            className="bg-blue-500 text-white px-6 py-2 rounded-full font-bold hover:bg-blue-600 w-full"
+          >
+            계속 풀기
+          </button>
+        </div>
+      </dialog>
+
+      {/* 성공 모달 */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full text-center transform animate-bounce-short">
+            <div className="text-6xl mb-4">🎉</div>
+            <h2 className="text-2xl md:text-3xl font-extrabold text-blue-600 mb-2">대단해요! 정답입니다!</h2>
+            <p className="text-slate-600 mb-6 font-medium">
+              학교 안 곳곳에 어떤 세균이 숨어있는지 완벽하게 알아냈어요.<br/>
+              <span className="text-orange-500 font-bold mt-2 inline-block">손을 깨끗이 씻고 건강하게 생활해요!</span>
+            </p>
+            <button 
+              onClick={resetGame}
+              className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-full shadow-md transition-colors text-lg"
+            >
+              다시 플레이하기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 애니메이션 스타일 (Tailwind config 없이 인라인 스타일로 간단한 애니메이션 추가) */}
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes bounce-short {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-short {
+          animation: bounce-short 1s ease-in-out infinite;
+        }
+      `}} />
+    </div>
+  );
+}
